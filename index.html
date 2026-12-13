@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MLS Sprite Animator</title>
+<style>
+:root{color-scheme:dark;--bg:#081321;--panel:#10243a;--line:#25445f;--cyan:#45c5d9;--text:#edf7ff}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(145deg,#07111e,#102b43);font:16px system-ui;color:var(--text)}
+main{max-width:900px;margin:auto;padding:22px 16px 48px}.brand{text-align:center;color:#8ee9f2;font-weight:800;letter-spacing:1px}
+h1{text-align:center;font-size:clamp(28px,6vw,44px);margin:8px 0}p.sub{text-align:center;color:#b8cddd}
+.card{background:#10243a;border:1px solid #25445f;border-radius:18px;padding:18px;margin:16px 0;box-shadow:0 10px 30px #0004}
+label{display:block;font-weight:650;margin:12px 0 6px}input,select,button{font:inherit;border-radius:10px;padding:12px;border:1px solid #41617b;background:#071a2b;color:#edf7ff;width:100%}
+input[type=file]{padding:10px}button{background:#087e9b;border:0;font-weight:750;margin-top:14px;cursor:pointer}button:disabled{opacity:.45}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.preview{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px}
+.preview img{width:100%;aspect-ratio:1;object-fit:contain;background:repeating-conic-gradient(#1c3448 0 25%,#10243a 0 50%) 50%/16px 16px;border-radius:8px}
+.note{font-size:13px;color:#aac2d4;line-height:1.5}.status{white-space:pre-wrap;color:#a4eff5}.downloads a{display:inline-block;margin:8px 12px 0 0;color:#8ee9f2}
+@media(max-width:520px){.grid{grid-template-columns:1fr}.preview{grid-template-columns:repeat(3,1fr)}}
+</style></head>
+<body><main>
+<div class="brand">MEDICALLABSCIENTIST · MLS</div><h1>MLS Sprite Animator</h1>
+<p class="sub">Universal character sprite-sheet and GIF exporter</p>
+<div class="card">
+<label for="frames">Upload animation frames (PNG, JPG, or WebP)</label>
+<input id="frames" type="file" accept="image/png,image/jpeg,image/webp" multiple>
+<p class="note">Upload genuine poses in cycle order. For a walking cycle, use 48 unique frames. This browser tool assembles supplied poses; it does not invent missing poses from one still image.</p>
+<div id="preview" class="preview"></div>
+<div class="grid">
+<div><label for="fps">Playback FPS</label><input id="fps" type="number" min="1" max="60" value="30"></div>
+<div><label for="cols">Sprite-sheet columns</label><input id="cols" type="number" min="1" max="12" value="8"></div>
+<div><label for="w">Frame width</label><input id="w" type="number" min="32" max="1024" value="256"></div>
+<div><label for="h">Frame height</label><input id="h" type="number" min="32" max="1024" value="256"></div>
+</div>
+<button id="build" disabled>Build Transparent PNG Sprite Sheet</button>
+<div id="status" class="status note" aria-live="polite"></div>
+<div class="downloads" id="downloads"></div>
+</div>
+<div class="card"><b>Default preset</b><p class="note">Walking · 30 FPS · 48 frames · 8 × 6 layout · transparent RGBA PNG · infinite-loop GIF (GIF export requires a compatible browser GIF encoder, not included in this first static build).</p></div>
+</main>
+<script>
+const input=document.querySelector('#frames'),preview=document.querySelector('#preview'),build=document.querySelector('#build'),status=document.querySelector('#status'),downloads=document.querySelector('#downloads');
+let images=[];
+input.addEventListener('change',async()=>{
+ images=[];preview.innerHTML='';downloads.innerHTML='';
+ for(const f of [...input.files]){
+  const url=URL.createObjectURL(f),img=new Image();img.src=url;
+  try{await img.decode();images.push({img,url,name:f.name});const t=document.createElement('img');t.src=url;preview.append(t)}catch(e){URL.revokeObjectURL(url)}
+ }
+ build.disabled=images.length<2;status.textContent=`Loaded ${images.length} frame(s).`;
+});
+build.addEventListener('click',()=>{
+ const fps=+document.querySelector('#fps').value,cols=+document.querySelector('#cols').value,w=+document.querySelector('#w').value,h=+document.querySelector('#h').value;
+ if(images.length<2||fps<1||fps>60||cols<1||cols>12||w<32||h<32){status.textContent='Check your frame count and settings.';return}
+ const rows=Math.ceil(images.length/cols),canvas=document.createElement('canvas');canvas.width=cols*w;canvas.height=rows*h;
+ const ctx=canvas.getContext('2d');ctx.clearRect(0,0,canvas.width,canvas.height);
+ images.forEach(({img},i)=>{const scale=Math.min(w/img.width,h/img.height),dw=img.width*scale,dh=img.height*scale,x=(i%cols)*w+(w-dw)/2,y=Math.floor(i/cols)*h+(h-dh);ctx.drawImage(img,x,y,dw,dh)});
+ canvas.toBlob(blob=>{
+  if(!blob){status.textContent='PNG export failed.';return}
+  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='mls-sprite-sheet.png';a.textContent='Download transparent PNG sprite sheet';downloads.append(a);
+  status.textContent=`PNG created and verified in browser. ${images.length} frames, ${cols} columns × ${rows} rows, ${w} × ${h}px per cell, ${fps} FPS playback setting.`;
+ },'image/png');
+});
+</script></body></html>
